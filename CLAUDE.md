@@ -2,9 +2,9 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-## This fork
+## This repo
 
-Personal fork of `lemeryfertitta/BoardLib`, used to pull climbing logbook data and explore it in `analysis.ipynb`. Changes are not expected to go upstream. There is no `upstream` remote configured.
+Standalone repo `daniloaleixo/kilter-analysis`, derived from `lemeryfertitta/BoardLib` (credited in README and LICENSE; the old fork `daniloaleixo/BoardLib` is archived). Used to pull climbing logbook data and explore it in `analysis.ipynb`. Changes are not expected to go upstream. There is no `upstream` remote configured.
 
 `analysis.ipynb` reads a CSV named literally `output` from the repo root — produced by the `logbook` command, or by `tools/kilter_logbook.py` for Kilter. Its extra imports (`matplotlib`, `numpy`, `seaborn`) are the `analysis` optional extra: `pip install -e ".[analysis]"`. They are deliberately kept out of `[project.dependencies]` so `pip install boardlib` does not pull plotting libraries.
 

@@ -25,8 +25,9 @@ analysis = ["matplotlib", "numpy", "seaborn"]
 boardlib = "boardlib.__main__:main"
 
 [project.urls]
-Homepage = "https://github.com/lemeryfertitta/BoardLib"
-Issues = "https://github.com/lemeryfertitta/BoardLib/issues"
+Homepage = "https://github.com/daniloaleixo/kilter-analysis"
+Issues = "https://github.com/daniloaleixo/kilter-analysis/issues"
+Upstream = "https://github.com/lemeryfertitta/BoardLib"
 
 [tool.ruff]
 line-length = 88

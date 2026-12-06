@@ -5,7 +5,8 @@
 ### Pull your own Kilter Board logbook and see how your climbing is really progressing.
 
 Sessions, grades, send rates, tries, benchmarks and a monthly points score,<br/>
-all from your own data, in one Jupyter notebook.
+all from your own data, in one Jupyter notebook.<br/>
+<sub>Built on <a href="https://github.com/lemeryfertitta/BoardLib">BoardLib</a> by Luke Emery-Fertitta.</sub>
 
 <br/>
 
@@ -101,8 +102,8 @@ You need Python **3.9 or newer** (ignore the `>=3.8` in `pyproject.toml`; the co
 Fork this repo on GitHub, then:
 
 ```bash
-git clone git@github.com:<you>/BoardLib.git
-cd BoardLib
+git clone git@github.com:<you>/kilter-analysis.git
+cd kilter-analysis
 ```
 
 **2. Install**
@@ -233,4 +234,4 @@ If this helped you understand your climbing, you can buy me a coffee:
 
 ## 📜 License
 
-[MIT](LICENSE)
+[MIT](LICENSE). Original BoardLib code © 2023 Luke Emery-Fertitta; the copyright notice is kept in `LICENSE` as MIT requires.
