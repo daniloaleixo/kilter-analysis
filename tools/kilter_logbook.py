@@ -27,7 +27,16 @@ FIELDS = (
 
 
 def rows(tables, name):
-    return [r["row"] for r in tables.get(name, []) if isinstance(r.get("row"), dict)]
+    # The stream sends every version of a row: a log edited in the app arrives
+    # as several PUTs with the same id, and a deleted one ends with a REMOVE.
+    # Only the last op per id is the row's current state.
+    latest = {}
+    for r in tables.get(name, []):
+        latest[r.get("id")] = r
+    return [
+        r["row"] for r in latest.values()
+        if r.get("op") != "REMOVE" and isinstance(r.get("row"), dict)
+    ]
 
 
 def to_grade(mapping, difficulty):
