@@ -6,6 +6,10 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Standalone repo `daniloaleixo/kilter-analysis`, derived from `lemeryfertitta/BoardLib` (credited in README and LICENSE; the old fork `daniloaleixo/BoardLib` is archived). Used to pull climbing logbook data and explore it in `analysis.ipynb`. Changes are not expected to go upstream. There is no `upstream` remote configured.
 
+`tools/build_page.py` turns `output` into `site/index.html`, a single self-contained progress page (latest session first, then trends; template in `tools/page_template.html`, Chart.js from a pinned CDN). `site/` is gitignored because the page embeds the whole logbook; it is deployed with `vercel deploy site --prod`, never through git.
+
+`tools/logbook_stats.py` is the one place grades, flashes, points and benchmarks are defined; the notebook and the page both import it. Change a definition there, never in the notebook. Two definitions are deliberate: a **session day** is the UTC timestamp minus 6 hours (the logbook spans evenings at UTC-3 and daytime in Europe), and a **flash** is the climb's first log of the session being a one-try send. Their tests live in `tests/tools/`.
+
 `analysis.ipynb` reads a CSV named literally `output` from the repo root — produced by the `logbook` command, or by `tools/kilter_logbook.py` for Kilter. Its extra imports (`matplotlib`, `numpy`, `seaborn`) are the `analysis` optional extra: `pip install -e ".[analysis]"`. They are deliberately kept out of `[project.dependencies]` so `pip install boardlib` does not pull plotting libraries.
 
 ## Setup
@@ -26,7 +30,7 @@ Run from the repo root (the suites import `tests.boardlib.api.requests_mocks` by
 python -m unittest discover
 ```
 
-One known failure, pre-existing: `test_logbook_entries` in `test_moon.py`. `moon.py:164` reads `entry["Problem"]["Grade"]` and the mock fixture has no `Grade` key. Everything else passes — 25 tests, 1 error. Treat any other failure as something a change broke.
+One known failure, pre-existing: `test_logbook_entries` in `test_moon.py`. `moon.py:164` reads `entry["Problem"]["Grade"]` and the mock fixture has no `Grade` key. Everything else passes — 49 tests, 1 error. Treat any other failure as something a change broke.
 
 `sync` (`api/aurora.py`) and `get_climb_name` / `get_difficulty` (`db/aurora.py`) have no tests: the ones that covered them were written against renamed functions and were removed rather than rewritten.
 

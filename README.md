@@ -157,6 +157,20 @@ Then **Run All**. Every chart now shows your own climbing.
 
 To refresh later, just repeat step 5 and re-run the notebook. The catalogue only needs downloading once.
 
+**7. Build the progress page (optional)**
+
+```bash
+.venv/bin/python tools/build_page.py
+```
+
+This writes `site/index.html`, a single dark-themed page for checking in after a session. It opens on your latest session: logs, sends, hardest send and benchmark flashes, compared with your usual, then any personal bests and every problem you tried. Below that are the notebook's charts, which you can hover over. Open the file in a browser. It also works on a phone.
+
+<img src="docs/images/progress-page.png" alt="Progress page: latest session recap"/>
+
+The page and the notebook get their numbers from the same place, `tools/logbook_stats.py`, so they always agree.
+
+To put it online, deploy the folder with the [Vercel CLI](https://vercel.com/docs/cli): `vercel deploy site --prod`. The page contains your whole logbook, including which days you climbed and what you tried, so anyone with the link can see it. That's also why `site/` is gitignored and never committed.
+
 ---
 
 ## 🔌 Why Kilter is special
@@ -181,7 +195,7 @@ The new sync gives you *what* you climbed (a climb ID, date, angle and tries) bu
 
 The notebook is plain pandas and matplotlib, so change anything you like. Places most people will want to touch:
 
-- **Points score (section 10).** `FONT_GRADE_POINTS` sets how much each grade is worth, and grades not listed score 0. Mine stops at 6C+. If you climb harder, add 7A and up, give each new grade a colour in `GRADE_COLORS`, and append it to `GRADE_ORDER`. The chart only draws grades listed there.
+- **Points score (section 10).** In `tools/logbook_stats.py`, `FONT_GRADE_POINTS` sets how much each grade is worth, and grades not listed score 0. Mine stops at 6C+. If you climb harder, add 7A and up, give each new grade a colour in `GRADE_COLORS`, and append it to `GRADE_ORDER`. The chart only draws grades listed there. The notebook and the progress page both read these.
 - **Notebook title and intro.** The first cell says what the notebook is. Make it about you.
 - **New charts.** `output` has one row per climb per session, with these columns: `board`, `angle`, `climb_name`, `date`, `logged_grade`, `displayed_grade`, `is_benchmark`, `tries`, `is_mirror`, `sessions_count`, `tries_total`, `is_repeat`, `is_ascent`, `comment`.
 

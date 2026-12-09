@@ -1,6 +1,6 @@
 ---
 name: refresh-logbook
-description: Sync a board database and re-export the logbook CSV that analysis.ipynb reads.
+description: Sync a board database, re-export the logbook CSV that analysis.ipynb reads, and rebuild the progress page.
 disable-model-invocation: true
 ---
 
@@ -128,6 +128,22 @@ print('ascents   ', int(df['is_ascent'].sum()))
 ```
 
 Report those figures and say plainly whether the row count moved versus step 4. A count that dropped, or a date range stopping well short of today, means the export did not finish — worth flagging rather than declaring success.
+
+## 6. Rebuild the progress page
+
+```
+.venv/bin/python tools/build_page.py
+```
+
+It reads `output` and writes `site/index.html`: the latest session on top, then the long-term charts. Report the path. All its numbers come from `tools/logbook_stats.py`, the same module the notebook uses.
+
+`site/` is gitignored because the page embeds the whole logbook. Deploy only when the user asks — deploying publishes which days they climbed and what they tried:
+
+```
+vercel deploy site --prod
+```
+
+That needs the Vercel CLI (`npm i -g vercel`), and the first run links a project interactively, so have the user run it themselves the first time with `! vercel deploy site --prod`.
 
 ## When something fails
 
