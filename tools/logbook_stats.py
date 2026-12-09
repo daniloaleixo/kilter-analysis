@@ -95,3 +95,110 @@ def summary(df):
         "send_rate": ascents / logs if logs else 0.0,
         "flash_rate": flashes / logs if logs else 0.0,
     }
+
+
+# --- Monthly points ----------------------------------------------------------
+
+# Tune these to your own grade range; grades not listed score 0. Add new
+# grades to GRADE_ORDER and GRADE_COLORS too.
+FONT_GRADE_POINTS = {
+    "6C+": 75,
+    "6C": 55,
+    "6B+": 40,
+    "6B": 30,
+    "6A+": 22,
+    "6A": 16,
+}
+
+GRADE_COLORS = {
+    "6A": "#66c2a5",
+    "6A+": "#fc8d62",
+    "6B": "#8da0cb",
+    "6B+": "#e78ac3",
+    "6C": "#a6d854",
+    "6C+": "#ffd92f",
+}
+
+# Ordered from easiest to hardest for stacking
+GRADE_ORDER = ["6A", "6A+", "6B", "6B+", "6C", "6C+"]
+
+
+def compute_points(row):
+    # font_grade is NaN (a float) wherever displayed_grade was missing, so
+    # guard before using it.
+    font_grade = row["font_grade"]
+    if not isinstance(font_grade, str):
+        return 0.0
+    base = FONT_GRADE_POINTS.get(font_grade, 0)
+    if base == 0:
+        return 0.0
+    flash_mult = 1.10 if row["is_flash"] else 1.0
+    return base * flash_mult - row["tries"] * 0.1
+
+
+def monthly_top10(df):
+    """Each month's 10 best-scoring sends, with `points` and `month` columns."""
+    scored = df[df["is_ascent"].astype(bool)].copy()
+    scored["points"] = (
+        scored.apply(compute_points, axis=1) if len(scored) else pd.Series(dtype=float)
+    )
+    scored["month"] = pd.to_datetime(scored["session_date"]).dt.to_period("M")
+    return (
+        scored[scored["points"] > 0]
+        .sort_values("points", ascending=False, kind="stable")
+        .groupby("month")
+        .head(10)
+    )
+
+
+def monthly_points_by_grade(top10):
+    """Points per month (index: month start) per grade (columns: GRADE_ORDER)."""
+    pivot = (
+        top10.groupby(["month", "font_grade"], observed=True)["points"]
+        .sum()
+        .unstack(fill_value=0)
+    )
+    pivot.columns = pivot.columns.astype(str)
+    pivot = pivot.reindex(columns=GRADE_ORDER, fill_value=0.0)
+    pivot.index = pivot.index.to_timestamp()
+    return pivot
+
+
+# --- Benchmarks --------------------------------------------------------------
+
+def benchmark_first_sends(df):
+    """First send of each benchmark climb, in date order, numbered."""
+    sent = df[df["is_benchmark"].astype(bool) & df["is_ascent"].astype(bool)]
+    first = (
+        sent.sort_values("date", kind="stable")
+        .drop_duplicates(subset="climb_name", keep="first")
+        .copy()
+    )
+    first["cumulative"] = range(1, len(first) + 1)
+    return first
+
+
+def benchmark_milestones(df):
+    """When each grade's first benchmark was sent, and how long each step took.
+
+    The baseline is the first climb ever logged, so the first step answers
+    "how long from starting out to my first benchmark at this grade".
+    """
+    sent = df[df["is_benchmark"].astype(bool) & df["is_ascent"].astype(bool)]
+    # font_grade is an ordered categorical, so this comes back in difficulty
+    # order rather than the order the grades were first climbed.
+    first_at_grade = (
+        sent.dropna(subset=["font_grade"])
+        .groupby("font_grade", observed=True)["date"]
+        .min()
+        .sort_index()
+    )
+    start = df["date"].min()
+    dates = list(first_at_grade.values)
+    prev = [start, *dates[:-1]]
+    return pd.DataFrame({
+        "grade": [str(g) for g in first_at_grade.index],
+        "date": pd.to_datetime(dates),
+        "gap_days": [(pd.Timestamp(d) - pd.Timestamp(p)).days for d, p in zip(dates, prev)],
+        "elapsed_days": [(pd.Timestamp(d) - start).days for d in dates],
+    })

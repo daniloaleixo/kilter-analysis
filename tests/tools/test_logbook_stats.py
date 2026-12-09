@@ -86,5 +86,50 @@ class TestSummary(unittest.TestCase):
         self.assertAlmostEqual(row["flash_rate"], 0.5)
 
 
+class TestPoints(unittest.TestCase):
+    def test_points_flash_bonus(self):
+        df = logs(("2026-01-01 10:00", "Flash", "6c+/V5", 1, True),
+                  ("2026-01-01 10:10", "Work", "6c+/V5", 3, True),
+                  ("2026-01-01 10:20", "Easy", "5c/V2", 1, True))
+        pts = {r.climb_name: ls.compute_points(r) for _, r in df.iterrows()}
+        self.assertAlmostEqual(pts["Flash"], 75 * 1.10 - 0.1)
+        self.assertAlmostEqual(pts["Work"], 75 - 0.3)
+        self.assertEqual(pts["Easy"], 0)
+
+    def test_top10_caps_each_month(self):
+        rows = [(f"2026-03-{d:02d} 10:00", f"C{d}", "6a/V3", d, True)
+                for d in range(1, 13)]
+        top = ls.monthly_top10(logs(*rows))
+        self.assertEqual(len(top), 10)
+        # Fewer tries scores higher, so the two 11- and 12-try sends drop out.
+        self.assertEqual(sorted(top["climb_name"]), sorted(f"C{d}" for d in range(1, 11)))
+
+    def test_points_by_grade_has_all_columns(self):
+        top = ls.monthly_top10(logs(("2026-03-01 10:00", "A", "6a/V3", 2, True)))
+        pivot = ls.monthly_points_by_grade(top)
+        self.assertEqual(list(pivot.columns), ls.GRADE_ORDER)
+        self.assertGreater(pivot["6A"].iloc[0], 0)
+        self.assertEqual(pivot.drop(columns="6A").to_numpy().sum(), 0)
+
+
+class TestBenchmarks(unittest.TestCase):
+    def test_milestones_gap_days(self):
+        df = logs(("2025-01-01 10:00", "Warmup", "5c/V2", 1, True),
+                  ("2025-01-11 10:00", "B1", "6a/V3", 2, True, True),
+                  ("2025-01-31 10:00", "B2", "6b/V4", 2, True, True))
+        m = ls.benchmark_milestones(df)
+        self.assertEqual(list(m["grade"]), ["6A", "6B"])
+        self.assertEqual(list(m["gap_days"]), [10, 20])
+        self.assertEqual(list(m["elapsed_days"]), [10, 30])
+
+    def test_first_sends_dedupes_repeats(self):
+        df = logs(("2025-01-11 10:00", "B1", "6a/V3", 2, True, True),
+                  ("2025-02-11 10:00", "B1", "6a/V3", 1, True, True))
+        first = ls.benchmark_first_sends(df)
+        self.assertEqual(len(first), 1)
+        self.assertEqual(first["date"].iloc[0], pd.Timestamp("2025-01-11 10:00"))
+        self.assertEqual(list(first["cumulative"]), [1])
+
+
 if __name__ == "__main__":
     unittest.main()
