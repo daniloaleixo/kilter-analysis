@@ -131,5 +131,63 @@ class TestBenchmarks(unittest.TestCase):
         self.assertEqual(list(first["cumulative"]), [1])
 
 
+class TestSession(unittest.TestCase):
+    def test_session_climbs_one_row_per_problem(self):
+        df = logs(("2026-01-01 10:00", "Proj", "6c/V5", 2, False),
+                  ("2026-01-01 10:10", "Proj", "6c/V5", 3, True),
+                  ("2026-01-01 10:20", "Flashy", "6a/V3", 1, True),
+                  ("2026-01-01 10:30", "Nope", "6b/V4", 4, False))
+        climbs = ls.session_climbs(df, date(2026, 1, 1))
+        self.assertEqual([c["name"] for c in climbs], ["Proj", "Flashy", "Nope"])
+        proj, flashy, nope = climbs
+        self.assertEqual(
+            (proj["sent"], proj["tries"], proj["go"], proj["flash"]), (True, 5, 5, False))
+        self.assertEqual((flashy["go"], flashy["flash"]), (1, True))
+        self.assertEqual((nope["sent"], nope["go"], nope["tries"]), (False, None, 4))
+
+    def test_recap_compares_with_earlier_sessions(self):
+        rows = [(f"2026-01-01 10:{i:02d}", f"A{i}", "6a/V3", 1, True) for i in range(4)]
+        rows += [(f"2026-01-02 10:{i:02d}", f"B{i}", "6a/V3", 1, True) for i in range(6)]
+        rows += [(f"2026-01-03 10:{i:02d}", f"C{i}", "6a/V3", 1, True) for i in range(10)]
+        recap = ls.session_recap(logs(*rows), date(2026, 1, 3))
+        self.assertEqual(recap["logs"], 10)
+        self.assertEqual(recap["avg_logs"], 5.0)
+        self.assertEqual(recap["angles"], [40])
+
+    def test_recap_no_sends(self):
+        df = logs(("2026-01-01 10:00", "A", "6a/V3", 1, True),
+                  ("2026-01-02 10:00", "B", "6b/V4", 3, False))
+        recap = ls.session_recap(df, date(2026, 1, 2))
+        self.assertEqual(recap["sends"], 0)
+        self.assertIsNone(recap["hardest"])
+
+    def test_first_session_has_no_average(self):
+        df = logs(("2026-01-01 10:00", "A", "6a/V3", 1, True),
+                  ("2026-01-01 10:10", "B", "6b/V4", 2, True))
+        day = date(2026, 1, 1)
+        self.assertIsNone(ls.session_recap(df, day)["avg_logs"])
+        new = [b for b in ls.personal_bests(df, day) if b["kind"] == "new_grade"]
+        self.assertEqual([b["grade"] for b in new], ["6B"])
+
+    def test_project_ticked(self):
+        df = logs(("2026-01-01 10:00", "Proj", "6c/V5", 3, False),
+                  ("2026-01-03 10:00", "Proj", "6c/V5", 2, True))
+        ticked = [b for b in ls.personal_bests(df, date(2026, 1, 3))
+                  if b["kind"] == "project_ticked"]
+        self.assertEqual(len(ticked), 1)
+        self.assertEqual((ticked[0]["name"], ticked[0]["sessions"]), ("Proj", 2))
+
+    def test_ungraded_climb_listed(self):
+        df = logs(("2026-01-01 10:00", "Mystery", None, 2, True))
+        (entry,) = ls.session_climbs(df, date(2026, 1, 1))
+        self.assertIsNone(entry["grade"])
+        self.assertIsNotNone(ls.session_recap(df, date(2026, 1, 1))["hardest"])
+
+    def test_latest_session(self):
+        df = logs(("2026-01-01 10:00", "A", "6a/V3", 1, True),
+                  ("2026-01-05 01:00", "B", "6a/V3", 1, True))
+        self.assertEqual(ls.latest_session(df), date(2026, 1, 4))
+
+
 if __name__ == "__main__":
     unittest.main()

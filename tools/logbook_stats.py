@@ -202,3 +202,135 @@ def benchmark_milestones(df):
         "gap_days": [(pd.Timestamp(d) - pd.Timestamp(p)).days for d, p in zip(dates, prev)],
         "elapsed_days": [(pd.Timestamp(d) - start).days for d in dates],
     })
+
+
+# --- Session recap -----------------------------------------------------------
+
+def _grade(value):
+    return value if isinstance(value, str) else None
+
+
+def latest_session(df):
+    return df["session_date"].max()
+
+
+def session_climbs(df, day):
+    """One entry per problem climbed on `day`: sends hardest first, then the rest."""
+    today = df[df["session_date"] == day].sort_values("date", kind="stable")
+    climbs = []
+    for (name, angle), g in today.groupby(["climb_name", "angle"], sort=False):
+        sent_rows = g["is_ascent"].astype(bool).to_numpy()
+        tries = g["tries"].astype(int).to_numpy()
+        go = None
+        if sent_rows.any():
+            go = int(tries[: sent_rows.argmax() + 1].sum())
+        climbs.append({
+            "name": name,
+            "angle": int(angle),
+            "grade": _grade(g["font_grade"].iloc[0]),
+            "rank": g["font_rank"].iloc[0],
+            "is_benchmark": bool(g["is_benchmark"].astype(bool).any()),
+            "sent": bool(sent_rows.any()),
+            "tries": int(tries.sum()),
+            "go": go,
+            "flash": bool(g["is_flash"].iloc[0]),
+        })
+
+    def rank(c):
+        return c["rank"] if pd.notna(c["rank"]) else -1.0
+
+    sends = sorted((c for c in climbs if c["sent"]), key=lambda c: (-rank(c), c["name"]))
+    rest = sorted((c for c in climbs if not c["sent"]), key=lambda c: (-c["tries"], c["name"]))
+    for c in climbs:
+        del c["rank"]
+    return sends + rest
+
+
+def session_recap(df, day):
+    """Headline numbers for `day`, with averages over the sessions before it."""
+    today = df[df["session_date"] == day]
+    earlier = df[df["session_date"] < day]
+    climbs = session_climbs(df, day)
+    sends = [c for c in climbs if c["sent"]]
+    hardest = None
+    if sends:
+        top = sends[0]
+        hardest = {"name": top["name"], "grade": top["grade"], "go": top["go"]}
+
+    per_day = earlier.groupby("session_date")
+    has_history = earlier["session_date"].nunique() > 0
+    return {
+        "date": day.isoformat(),
+        "angles": sorted(int(a) for a in today["angle"].unique()),
+        "logs": len(today),
+        "sends": int(today["is_ascent"].astype(bool).sum()),
+        "benchmark_flashes": int((today["is_flash"] & today["is_benchmark"].astype(bool)).sum()),
+        "hardest": hardest,
+        "avg_logs": float(per_day.size().mean()) if has_history else None,
+        "avg_sends": (
+            float(per_day["is_ascent"].sum().mean()) if has_history else None
+        ),
+    }
+
+
+def _month_total(df, month):
+    top = monthly_top10(df)
+    return float(top.loc[top["month"] == month, "points"].sum())
+
+
+def personal_bests(df, day):
+    """Firsts and records set on `day`, as lines to show on the page."""
+    bests = []
+    today = df[df["session_date"] == day]
+    earlier = df[df["session_date"] < day]
+    today_sent = today[today["is_ascent"].astype(bool)]
+
+    # Hardest grade sent today that was never sent before.
+    sent_before = set(earlier.loc[earlier["is_ascent"].astype(bool), "font_grade"].dropna())
+    new = today_sent.dropna(subset=["font_rank"])
+    new = new[~new["font_grade"].isin(sent_before)]
+    if len(new):
+        grade = str(new.sort_values("font_rank")["font_grade"].iloc[-1])
+        bests.append({"kind": "new_grade", "grade": grade, "text": f"First {grade} send"})
+
+    milestones = benchmark_milestones(df)
+    for i, m in milestones.iterrows():
+        if (m["date"] - SESSION_DAY_OFFSET).date() != day:
+            continue
+        after = milestones["grade"].iloc[i - 1] if i > 0 else "starting out"
+        bests.append({
+            "kind": "benchmark_grade",
+            "grade": m["grade"],
+            "gap_days": int(m["gap_days"]),
+            "text": f"First {m['grade']} benchmark · {int(m['gap_days'])} days after {after}",
+        })
+
+    month = pd.Period(day, freq="M")
+    top = monthly_top10(df)
+    totals = top.groupby("month")["points"].sum()
+    if month in totals.index and len(totals) > 1:
+        total = float(totals[month])
+        others = totals.drop(month)
+        without_today = _month_total(df[df["session_date"] != day], month)
+        if total > others.max() and total > without_today:
+            bests.append({
+                "kind": "best_month",
+                "points": round(total, 1),
+                "text": f"Best month yet · {round(total)} pts",
+            })
+
+    for (name, angle), g in today_sent.groupby(["climb_name", "angle"]):
+        before = earlier[(earlier["climb_name"] == name) & (earlier["angle"] == angle)]
+        if len(before) == 0 or before["is_ascent"].astype(bool).any():
+            continue
+        sessions = before["session_date"].nunique() + 1
+        grade = _grade(g["font_grade"].iloc[0])
+        label = f"{name} ({grade})" if grade else name
+        bests.append({
+            "kind": "project_ticked",
+            "name": name,
+            "grade": grade,
+            "sessions": int(sessions),
+            "text": f"Project ticked: {label} after {sessions} sessions",
+        })
+    return bests
