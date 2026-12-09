@@ -195,7 +195,7 @@ The new sync gives you *what* you climbed (a climb ID, date, angle and tries) bu
 
 The notebook is plain pandas and matplotlib, so change anything you like. Places most people will want to touch:
 
-- **Points score (section 10).** In `tools/logbook_stats.py`, `FONT_GRADE_POINTS` sets how much each grade is worth, and grades not listed score 0. Mine stops at 6C+. If you climb harder, add 7A and up, give each new grade a colour in `GRADE_COLORS`, and append it to `GRADE_ORDER`. The chart only draws grades listed there. The notebook and the progress page both read these.
+- **Points score (section 10).** In `tools/logbook_stats.py`, `FONT_GRADE_POINTS` sets how much each grade is worth, and grades not listed score 0. Mine stops at 6C+. If you climb harder, add 7A and up, give each new grade a colour in `GRADE_COLORS`, and append it to `GRADE_ORDER`. The chart only draws grades listed there. The progress page reads the same points and `GRADE_ORDER`, but colours grades on its own dark-theme ramp, so `GRADE_COLORS` only affects the notebook.
 - **Notebook title and intro.** The first cell says what the notebook is. Make it about you.
 - **New charts.** `output` has one row per climb per session, with these columns: `board`, `angle`, `climb_name`, `date`, `logged_grade`, `displayed_grade`, `is_benchmark`, `tries`, `is_mirror`, `sessions_count`, `tries_total`, `is_repeat`, `is_ascent`, `comment`.
 

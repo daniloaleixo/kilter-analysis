@@ -58,6 +58,9 @@ def _charts(df, day):
     monthly_points = {
         "months": months,
         "latest_month": pd.Period(day, freq="M").strftime("%Y-%m"),
+        # The page colours grades on a ramp across this list, so a forker who
+        # adds 7A to GRADE_ORDER gets a distinct colour for it.
+        "grade_order": ls.GRADE_ORDER,
         "series": [
             {"grade": g, "color": ls.GRADE_COLORS[g], "values": list(pivot[g])}
             for g in ls.GRADE_ORDER

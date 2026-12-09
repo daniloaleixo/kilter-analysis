@@ -37,6 +37,13 @@ class TestPayload(unittest.TestCase):
         render(payload, TEMPLATE)
 
 
+class TestGradeOrder(unittest.TestCase):
+    def test_monthly_points_carries_grade_order(self):
+        from tools import logbook_stats as ls
+        payload = build_payload(sample())
+        self.assertEqual(payload["charts"]["monthly_points"]["grade_order"], ls.GRADE_ORDER)
+
+
 class TestRender(unittest.TestCase):
     def test_render_escapes_script_close(self):
         df = logs(("2026-01-01 10:00", "x</script><b>", "6a/V3", 1, True))

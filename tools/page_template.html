@@ -59,6 +59,7 @@
   .chart { position: relative; height: 240px; }
   .card.wide .chart { height: 280px; }
   .chart.tall { height: 420px; }
+  .empty { color: var(--muted); font-size: 13px; padding: 18px 0; margin: 0; }
   .card.wide .chart.short { height: 190px; }
 
   .totals { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1px; background: var(--line);
@@ -116,8 +117,16 @@ const css = getComputedStyle(document.documentElement);
 const C = name => css.getPropertyValue(name).trim();
 const ACCENT = C("--accent"), SECOND = C("--second"), HISTORY = C("--history"),
       MUTED = C("--muted"), TEXT = C("--text"), LINE = C("--line"), TILE = C("--tile");
-// Grades are ordered, so they get one hue stepped dim -> bright (validated).
-const GRADE_RAMP = ["#4a5c16", "#62791c", "#7c9a22", "#97b928", "#b0d62d", "#c6f432"];
+// Grades are ordered, so they get one hue stepped dim -> bright (validated for
+// six steps: #4a5c16 ... #c6f432). Interpolated across GRADE_ORDER, so a longer
+// grade list still gets one distinct step per grade.
+const RAMP_LO = [0x4a, 0x5c, 0x16], RAMP_HI = [0xc6, 0xf4, 0x32];
+function gradeRamp(n) {
+  return Array.from({ length: n }, (_, i) => {
+    const t = n > 1 ? i / (n - 1) : 1;
+    return "#" + RAMP_LO.map((lo, k) => Math.round(lo + (RAMP_HI[k] - lo) * t).toString(16).padStart(2, "0")).join("");
+  });
+}
 const FONT = DATA.charts.font_order;
 
 const el = (tag, attrs = {}, ...kids) => {
@@ -204,6 +213,12 @@ const noGrid = { grid: { display: false } };
 const soft = { grid: { color: LINE }, border: { display: false } };
 const gradeAxis = (lo, hi) => ({ ...soft, min: lo, max: hi, ticks: { stepSize: 1, callback: v => FONT[v] ?? "" } });
 const bar = { borderRadius: 4, borderSkipped: "start", maxBarThickness: 28 };
+// A chart with nothing to plot says so instead of drawing empty axes.
+function emptyState(id, text) {
+  const box = document.getElementById(id).parentElement;
+  box.replaceChildren(el("p", { className: "empty" }, text));
+  box.style.height = "auto";
+}
 const CH = DATA.charts;
 
 // Grade progression: dots per session (latest in accent), dashed least-squares trends.
@@ -219,7 +234,11 @@ const CH = DATA.charts;
     return [{ x: xs[0], y: my + k * (xs[0] - mx) }, { x: xs[n - 1], y: my + k * (xs[n - 1] - mx) }];
   };
   const ranks = pts.flatMap(p => [p.max, p.mean]);
-  new Chart(document.getElementById("c-progression"), {
+  // One session, or every send at the same grade, would give the axis no range.
+  let lo = Math.floor(Math.min(...ranks)), hi = Math.ceil(Math.max(...ranks));
+  if (lo >= hi) { lo = Math.max(0, lo - 1); hi = lo + 2; }
+  if (!pts.length) emptyState("c-progression", "No graded sends yet.");
+  else new Chart(document.getElementById("c-progression"), {
     type: "scatter",
     data: { datasets: [
       { label: "Hardest sent", data: pts.map(p => ({ x: t(p.date), y: p.max, d: p.date })),
@@ -236,7 +255,7 @@ const CH = DATA.charts;
     options: {
       scales: {
         x: { type: "linear", ...noGrid, ticks: { maxTicksLimit: 8, callback: v => new Date(v).toLocaleDateString("en-GB", { month: "short", year: "2-digit" }) } },
-        y: gradeAxis(Math.floor(Math.min(...ranks)), Math.ceil(Math.max(...ranks))),
+        y: gradeAxis(lo, hi),
       },
       plugins: {
         legend: { labels: { filter: i => !i.text.endsWith("trend") } },
@@ -252,13 +271,14 @@ const CH = DATA.charts;
 // Monthly points: stacked by grade, ordinal lime ramp, current month labelled.
 {
   const mp = CH.monthly_points;
-  const all = ["6A", "6A+", "6B", "6B+", "6C", "6C+"];
-  new Chart(document.getElementById("c-points"), {
+  const all = mp.grade_order, ramp = gradeRamp(all.length);
+  if (!mp.months.length) emptyState("c-points", "No point-scoring sends yet.");
+  else new Chart(document.getElementById("c-points"), {
     type: "bar",
     data: {
       labels: mp.months.map(m => fmtMonth(m) + (m === mp.latest_month ? " ●" : "")),
       datasets: mp.series.map(s => ({
-        label: s.grade, data: s.values, backgroundColor: GRADE_RAMP[Math.max(0, all.indexOf(s.grade))],
+        label: s.grade, data: s.values, backgroundColor: ramp[Math.max(0, all.indexOf(s.grade))],
         borderColor: TILE, borderWidth: { top: 2 }, borderRadius: 4, borderSkipped: "start", maxBarThickness: 34,
       })),
     },
@@ -280,7 +300,8 @@ const CH = DATA.charts;
   const steps = [{ x: t(m.start), y: 0, label: "start" },
                  ...m.steps.map((s, i) => ({ x: t(s.date), y: i + 1, label: s.grade, gap: s.gap_days, el: s.elapsed_days }))];
   const now = Date.now();
-  new Chart(document.getElementById("c-milestones"), {
+  if (!m.steps.length) emptyState("c-milestones", "No benchmark sends yet.");
+  else new Chart(document.getElementById("c-milestones"), {
     type: "line",
     data: { datasets: [{
       label: "Benchmark grade reached", data: [...steps, { x: Math.max(now, steps.at(-1).x), y: steps.length - 1, ghost: true }],
